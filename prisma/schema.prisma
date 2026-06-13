@@ -1,0 +1,148 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  COUNCIL
+  TEACHER
+  PRINCIPAL
+  ADMIN
+}
+
+enum PetitionStatus {
+  SUBMITTED
+  SUPPORTING
+  PROPOSED
+  COMMITTEE_REVIEW
+  ASSEMBLY_PENDING
+  APPROVED
+  REJECTED
+  IMPLEMENTING
+  COMPLETED
+  FEEDBACK
+  RECONSIDERATION
+}
+
+enum EvaluationType {
+  GENERAL
+  SAFETY
+  REGULATION
+}
+
+model User {
+  id            String          @id @default(cuid())
+  name          String
+  email         String          @unique
+  password      String
+  role          Role            @default(STUDENT)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  petitions     Petition[]      @relation("PetitionAuthor")
+  comments      Comment[]
+  supports      Support[]
+  reviews       Review[]
+  notices       Notice[]
+  statusChanges StatusHistory[]
+  feedback      Feedback[]
+}
+
+model Petition {
+  id             String          @id @default(cuid())
+  title          String
+  description    String
+  category       String
+  authorId       String
+  supportCount   Int             @default(0)
+  status         PetitionStatus  @default(SUBMITTED)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  author         User            @relation("PetitionAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  comments       Comment[]
+  supports       Support[]
+  proposal       Proposal?
+  reviews        Review[]
+  statusHistory  StatusHistory[]
+  feedback       Feedback[]
+
+  @@index([status])
+  @@index([authorId])
+}
+
+model Support {
+  id         String   @id @default(cuid())
+  userId     String
+  petitionId String
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  petition   Petition @relation(fields: [petitionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, petitionId])
+}
+
+model Comment {
+  id         String   @id @default(cuid())
+  body       String
+  userId     String
+  petitionId String
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  petition   Petition @relation(fields: [petitionId], references: [id], onDelete: Cascade)
+}
+
+model Proposal {
+  id          String   @id @default(cuid())
+  petitionId  String   @unique
+  summary     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  petition    Petition @relation(fields: [petitionId], references: [id], onDelete: Cascade)
+}
+
+model Review {
+  id         String         @id @default(cuid())
+  petitionId String
+  reviewerId String
+  type       EvaluationType @default(GENERAL)
+  body       String
+  createdAt  DateTime       @default(now())
+  petition   Petition       @relation(fields: [petitionId], references: [id], onDelete: Cascade)
+  reviewer   User           @relation(fields: [reviewerId], references: [id], onDelete: Cascade)
+}
+
+model Feedback {
+  id         String   @id @default(cuid())
+  petitionId String
+  userId     String
+  body       String
+  opposed    Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  petition   Petition @relation(fields: [petitionId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Notice {
+  id          String   @id @default(cuid())
+  title       String
+  body        String
+  publisherId String
+  createdAt   DateTime @default(now())
+  publisher   User     @relation(fields: [publisherId], references: [id], onDelete: Cascade)
+}
+
+model StatusHistory {
+  id         String         @id @default(cuid())
+  petitionId String
+  fromStatus PetitionStatus?
+  toStatus   PetitionStatus
+  actorId    String
+  note       String?
+  createdAt  DateTime       @default(now())
+  petition   Petition       @relation(fields: [petitionId], references: [id], onDelete: Cascade)
+  actor      User           @relation(fields: [actorId], references: [id], onDelete: Cascade)
+}
